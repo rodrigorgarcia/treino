@@ -5,8 +5,7 @@ import { mensagemDeErro, useCatalogo, useRelatorio } from '../lib/api'
 import { numero } from '../lib/formato'
 import type { Ponto } from '../lib/grafico'
 import { lerPreferencia, salvarPreferencia } from '../lib/preferencias'
-import { totaisPorPeriodo, type Periodo, type Total } from '../lib/relatorio'
-import type { TipoExercicio } from '../lib/tipos'
+import { totaisPorPeriodo, type ExercicioRelatorio, type Periodo, type Total } from '../lib/relatorio'
 
 const PERIODOS: [Periodo, string][] = [
   ['semana', 'Semanal'],
@@ -30,8 +29,10 @@ export default function Relatorio() {
 
   const totais = useMemo(() => {
     if (!catalogo.data || !relatorio.data) return []
-    const tipos = new Map<string, TipoExercicio>(catalogo.data.map((e) => [e.id, e.tipo]))
-    return totaisPorPeriodo(relatorio.data, tipos, periodo)
+    const exercicios = new Map<string, ExercicioRelatorio>(
+      catalogo.data.map((e) => [e.id, { tipo: e.tipo, grupo: e.grupo, ordem: e.grupo_ordem }]),
+    )
+    return totaisPorPeriodo(relatorio.data, exercicios, periodo)
   }, [catalogo.data, relatorio.data, periodo])
 
   const noGrafico = totais.slice(-NO_GRAFICO[periodo])
@@ -113,26 +114,65 @@ export default function Relatorio() {
   )
 }
 
-// Os períodos com treino, do mais recente ao mais antigo.
+// Os períodos com treino, do mais recente ao mais antigo. Tocar num período abre, logo abaixo
+// dele, os totais por categoria (grupo do catálogo); dá para deixar vários abertos e comparar.
 function ListaDePeriodos({ totais, periodo }: { totais: Total[]; periodo: Periodo }) {
   const comTreino = totais.filter((t) => t.treinos > 0).reverse()
+  const [abertos, setAbertos] = useState<Set<string>>(() => new Set())
+
+  function alternar(chave: string) {
+    setAbertos((atual) => {
+      const novo = new Set(atual)
+      if (!novo.delete(chave)) novo.add(chave)
+      return novo
+    })
+  }
+
   return (
     <>
       <Rotulo>
         {periodo === 'semana' ? 'Semanas' : 'Meses'} com treino ({comTreino.length})
       </Rotulo>
+      <p className="-mt-1 mb-2 text-xs text-fraco">Toque {periodo === 'semana' ? 'numa semana' : 'num mês'} para ver por categoria.</p>
       <ul className="divide-y divide-borda overflow-hidden rounded-2xl border border-borda bg-cartao" data-testid="periodos">
-        {comTreino.map((t) => (
-          <li key={t.chave} className="px-4 py-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="font-medium tabular-nums">{t.rotulo}</span>
-              <span className="shrink-0 text-sm text-suave tabular-nums">{treinos(t.treinos)}</span>
-            </div>
-            <div className="text-sm text-fraco tabular-nums">
-              {reps(t.reps)} · {kg(t.carga)} · {series(t.series)}
-            </div>
-          </li>
-        ))}
+        {comTreino.map((t) => {
+          const aberto = abertos.has(t.chave)
+          return (
+            <li key={t.chave}>
+              <button
+                type="button"
+                aria-expanded={aberto}
+                onClick={() => alternar(t.chave)}
+                className="block w-full px-4 py-3 text-left active:bg-cartao-2"
+              >
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-medium tabular-nums">{t.rotulo}</span>
+                  <span className="flex shrink-0 items-baseline gap-2 text-sm text-suave tabular-nums">
+                    {treinos(t.treinos)}
+                    <span aria-hidden className={`inline-block text-lg leading-none text-fraco transition-transform ${aberto ? 'rotate-90' : ''}`}>
+                      ›
+                    </span>
+                  </span>
+                </div>
+                <div className="text-sm text-fraco tabular-nums">
+                  {reps(t.reps)} · {kg(t.carga)} · {series(t.series)}
+                </div>
+              </button>
+              {aberto && (
+                <ul aria-label={`Por categoria, ${t.rotulo}`} className="border-t border-borda bg-cartao-2/50 px-4 py-1.5" data-testid="categorias">
+                  {t.grupos.map((g) => (
+                    <li key={g.grupo} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+                      <span className="min-w-0 truncate">{g.grupo}</span>
+                      <span className="shrink-0 text-suave tabular-nums">
+                        {reps(g.reps)} · {kg(g.carga)} · {series(g.series)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )
+        })}
       </ul>
     </>
   )

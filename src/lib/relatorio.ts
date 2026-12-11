@@ -1,6 +1,6 @@
-// Relatório de todas as séries de força somadas por semana ou por mês, de todos os grupos.
-// Carga: a de cada série, somada; kg/lado conta em dobro (os dois lados), +kg como anotado,
-// peso corporal sem carga. Repetições como anotadas. Cardio fica de fora.
+// Relatório de todas as séries de força somadas por semana ou por mês, de todos os grupos e de
+// cada grupo (categoria). Carga: a de cada série, somada; kg/lado conta em dobro (os dois lados),
+// +kg como anotado, peso corporal sem carga. Repetições como anotadas. Cardio fica de fora.
 
 import { diaLocal } from './formato'
 import type { TipoExercicio } from './tipos'
@@ -16,14 +16,29 @@ export interface ExecucaoRelatorio {
   cargas_kg: (number | null)[]
 }
 
-export interface Total {
-  chave: string // "2026-11-10" (segunda-feira da semana) ou "2026-11"
-  curto: string // eixo do gráfico: "10/11" ou "nov/26"
-  rotulo: string // lista: "10/11 a 16/11" ou "Novembro de 2026"
+// O que o relatório usa de cada exercício do catálogo. O exercício conta no grupo em que está hoje.
+export interface ExercicioRelatorio {
+  tipo: TipoExercicio
+  grupo: string // "Ombros"
+  ordem: number // ordem do grupo no catálogo
+}
+
+interface Soma {
   reps: number
   carga: number // kg
   series: number
+}
+
+export interface TotalGrupo extends Soma {
+  grupo: string
+}
+
+export interface Total extends Soma {
+  chave: string // "2026-11-09" (segunda-feira da semana) ou "2026-11"
+  curto: string // eixo do gráfico: "09/11" ou "nov/26"
+  rotulo: string // lista: "seg 09/11 a dom 15/11" ou "Novembro de 2026"
   treinos: number
+  grupos: TotalGrupo[] // os grupos treinados no período, na ordem do catálogo
 }
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
@@ -56,7 +71,7 @@ function rotulos(chave: string, periodo: Periodo): Pick<Total, 'curto' | 'rotulo
     const inicio = dia(chave)
     const fim = dia(chave)
     fim.setUTCDate(fim.getUTCDate() + 6)
-    return { curto: ddmm(inicio), rotulo: `${ddmm(inicio)} a ${ddmm(fim)}` }
+    return { curto: ddmm(inicio), rotulo: `seg ${ddmm(inicio)} a dom ${ddmm(fim)}` }
   }
   const [a, m] = chave.split('-').map(Number)
   const longo = new Date(Date.UTC(a, m - 1, 15)).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -69,28 +84,36 @@ function cargaDaSerie(kg: number | null, tipo: TipoExercicio): number {
   return tipo === 'carga_por_lado' ? kg * 2 : kg
 }
 
+const somaVazia = (): Soma => ({ reps: 0, carga: 0, series: 0 })
+const centavos = (kg: number) => Math.round(kg * 100) / 100 // soma de decimais sem resto de ponto flutuante
+
 // Totais em ordem cronológica, da primeira semana (ou mês) com treino até a atual, incluindo
 // as vazias no meio, para o gráfico mostrar o tempo de verdade.
 export function totaisPorPeriodo(
   execs: ExecucaoRelatorio[],
-  tipos: Map<string, TipoExercicio>,
+  exercicios: Map<string, ExercicioRelatorio>,
   periodo: Periodo,
   hoje = new Date(),
 ): Total[] {
-  const porChave = new Map<string, { reps: number; carga: number; series: number; sessoes: Set<string> }>()
+  const porChave = new Map<string, { total: Soma; sessoes: Set<string>; grupos: Map<string, Soma & { ordem: number }> }>()
   for (const x of execs) {
-    const tipo = tipos.get(x.exercicio_id)
-    if (!tipo || tipo === 'cardio') continue
+    const ex = exercicios.get(x.exercicio_id)
+    if (!ex || ex.tipo === 'cardio') continue
     const chave = chaveDoDia(diaLocal(new Date(x.sessao_iniciada_em)), periodo)
-    const t = porChave.get(chave) ?? { reps: 0, carga: 0, series: 0, sessoes: new Set<string>() }
+    const p = porChave.get(chave) ?? { total: somaVazia(), sessoes: new Set<string>(), grupos: new Map() }
+    const g = p.grupos.get(ex.grupo) ?? { ...somaVazia(), ordem: ex.ordem }
     x.reps.forEach((r, i) => {
       if (r === null) return
-      t.reps += r
-      t.carga += cargaDaSerie(x.cargas_kg[i] ?? null, tipo)
-      t.series += 1
+      const carga = cargaDaSerie(x.cargas_kg[i] ?? null, ex.tipo)
+      for (const s of [p.total, g]) {
+        s.reps += r
+        s.carga += carga
+        s.series += 1
+      }
     })
-    t.sessoes.add(x.sessao_id)
-    porChave.set(chave, t)
+    p.sessoes.add(x.sessao_id)
+    p.grupos.set(ex.grupo, g)
+    porChave.set(chave, p)
   }
   if (porChave.size === 0) return []
 
@@ -98,14 +121,18 @@ export function totaisPorPeriodo(
   const chaves = [...porChave.keys()].sort()
   const totais: Total[] = []
   for (let c = chaves[0]; c <= atual || c <= chaves[chaves.length - 1]; c = proxima(c, periodo)) {
-    const t = porChave.get(c)
+    const p = porChave.get(c)
+    const t = p?.total ?? somaVazia()
     totais.push({
       chave: c,
       ...rotulos(c, periodo),
-      reps: t?.reps ?? 0,
-      carga: Math.round(t?.carga ?? 0),
-      series: t?.series ?? 0,
-      treinos: t?.sessoes.size ?? 0,
+      reps: t.reps,
+      carga: centavos(t.carga),
+      series: t.series,
+      treinos: p?.sessoes.size ?? 0,
+      grupos: [...(p?.grupos ?? new Map<string, Soma & { ordem: number }>())]
+        .sort(([na, a], [nb, b]) => a.ordem - b.ordem || na.localeCompare(nb, 'pt-BR'))
+        .map(([grupo, g]) => ({ grupo, reps: g.reps, carga: centavos(g.carga), series: g.series })),
     })
   }
   return totais
