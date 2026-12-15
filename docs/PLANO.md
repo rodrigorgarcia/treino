@@ -48,7 +48,9 @@ Um app de celular para registrar o treino **durante** o treino, com o mínimo de
 
 ### 4.1 Início
 
-- Sem sessão aberta: dois botões, **Treino livre** e **Treino programado** (ver 4.7), e, abaixo, "último treino há N dias" e as últimas sessões.
+- Sem sessão aberta: dois botões, **Treino livre** e **Treino programado** (ver 4.7), e, abaixo, "último treino há N dias".
+- **Séries da semana** (segunda a domingo, contando o treino em andamento) contra a **meta semanal** de cada grupo: uma linha por grupo com meta, na ordem do catálogo, com barra de progresso e "feito/meta" (passou da meta, mostra o excesso: "14/12 +2"). Grupos sem meta que tiveram séries aparecem numa linha "Sem meta"; cardio fica de fora. "Editar metas" abre a tela **Metas semanais** (−/+ ou digitar; vazio ou 0 = sem meta). As metas ficam em `grupos.meta_series_semana` (migração `20261215120000`, que já grava a tabela de 15/12/2026, 99 séries).
+- **Sessões recentes** ficam recolhidas; tocar no título abre a lista ("Ver todas" leva ao histórico).
 - Com sessão aberta: **Continuar sessão**, com o tempo decorrido. Se a sessão foi aberta há mais de 6 h, o app pergunta se você quer encerrá-la (caso tenha esquecido de fechar).
 
 ### 4.2 Sessão em andamento (navegação)

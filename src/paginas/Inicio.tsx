@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { MetasDaSemana } from '../componentes/MetasDaSemana'
 import { SugestaoInstalar } from '../componentes/SugestaoInstalar'
-import { BotaoPrimario, Carregando, Cronometro, Erro, Pagina, Rotulo } from '../componentes/ui'
+import { BotaoPrimario, Carregando, Cronometro, Erro, Pagina } from '../componentes/ui'
 import { mensagemDeErro, useIniciarSessao, useSessaoAberta, useSessoesRecentes } from '../lib/api'
 import { contarExercicios, dataCurta, formatarDuracao, haQuanto, horaCurta, minutosDoIntervalo } from '../lib/formato'
 import { supabase } from '../lib/supabase'
@@ -14,6 +16,7 @@ export default function Inicio() {
   const recentes = useSessoesRecentes()
   const iniciar = useIniciarSessao()
   const agora = useAgora()
+  const [recentesAbertas, setRecentesAbertas] = useState(false) // a lista começa fechada
 
   if (aberta.isPending) return <Carregando />
   const sessao = aberta.data
@@ -74,31 +77,45 @@ export default function Inicio() {
 
         <SugestaoInstalar />
 
-        <div className="flex items-baseline justify-between">
-          <Rotulo>Sessões recentes</Rotulo>
-          <Link to="/sessoes" className="mb-2 text-sm font-medium text-acento">
+        <MetasDaSemana />
+
+        <div className="mb-2 flex items-center justify-between">
+          <button
+            type="button"
+            aria-expanded={recentesAbertas}
+            onClick={() => setRecentesAbertas((a) => !a)}
+            className="-my-2 flex items-center gap-2 py-2 text-xs font-medium tracking-wider text-fraco uppercase"
+          >
+            Sessões recentes
+            <span aria-hidden className={`inline-block text-base leading-none transition-transform ${recentesAbertas ? 'rotate-90' : ''}`}>
+              ›
+            </span>
+          </button>
+          <Link to="/sessoes" className="text-sm font-medium text-acento">
             Ver todas
           </Link>
         </div>
-        {recentes.isPending && <p className="text-fraco">Carregando…</p>}
-        <ul className="divide-y divide-borda overflow-hidden rounded-2xl border border-borda bg-cartao">
-          {recentes.data?.map((s) => {
-            const minutos = minutosDoIntervalo(s.duracao)
-            return (
-              <li key={s.id}>
-                <Link to={`/sessoes/${s.id}`} className="block px-4 py-3 active:bg-cartao-2">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="truncate font-medium">{s.titulo ?? 'Sessão'}</span>
-                    <span className="shrink-0 text-sm text-suave tabular-nums">{dataCurta(s.iniciada_em)}</span>
-                  </div>
-                  <div className="text-sm text-fraco">
-                    {contarExercicios(s.n_exercicios)}{minutos > 0 && ` · ${formatarDuracao(minutos)}`}
-                  </div>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+        {recentesAbertas && recentes.isPending && <p className="text-fraco">Carregando…</p>}
+        {recentesAbertas && (
+          <ul className="divide-y divide-borda overflow-hidden rounded-2xl border border-borda bg-cartao" data-testid="recentes">
+            {recentes.data?.map((s) => {
+              const minutos = minutosDoIntervalo(s.duracao)
+              return (
+                <li key={s.id}>
+                  <Link to={`/sessoes/${s.id}`} className="block px-4 py-3 active:bg-cartao-2">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="truncate font-medium">{s.titulo ?? 'Sessão'}</span>
+                      <span className="shrink-0 text-sm text-suave tabular-nums">{dataCurta(s.iniciada_em)}</span>
+                    </div>
+                    <div className="text-sm text-fraco">
+                      {contarExercicios(s.n_exercicios)}{minutos > 0 && ` · ${formatarDuracao(minutos)}`}
+                    </div>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
 
         <Link
           to="/exercicios"

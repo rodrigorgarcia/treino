@@ -118,6 +118,11 @@ export interface Grupo {
   ordem: number
 }
 
+// Grupo com a meta semanal de séries (migração 20261215120000); null = sem meta.
+export interface GrupoComMeta extends Grupo {
+  meta_series_semana: number | null
+}
+
 export interface Aparelho {
   id: string
   nome: string
