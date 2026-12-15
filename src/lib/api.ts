@@ -5,7 +5,7 @@ import { juntarNota } from './formato'
 import type { ExecucaoRelatorio } from './relatorio'
 import { supabase } from './supabase'
 import type {
-  Aparelho, AparelhoComExercicios, DetalheExercicio, Dificuldade, Execucao, Exercicio, Grupo, ItemCatalogo, Registro,
+  Aparelho, AparelhoComExercicios, DetalheExercicio, Dificuldade, Execucao, Exercicio, Grupo, GrupoComMeta, ItemCatalogo, Registro,
   ResumoSessao, Serie, Sessao,
 } from './tipos'
 
@@ -40,6 +40,8 @@ export const chaves = {
   historicoExercicio: (id: string) => ['historico-exercicio', id] as const,
   sessaoDetalhe: (id: string) => ['sessao-detalhe', id] as const,
   relatorio: ['relatorio'] as const,
+  metas: ['metas'] as const,
+  semana: (inicio: string) => ['semana', inicio] as const,
 }
 
 // ─── Leitura ─────────────────────────────────────────────────
@@ -214,6 +216,41 @@ export function useGrupos() {
   })
 }
 
+// Grupos com a meta semanal. À parte de useGrupos, para o resto do app não depender da coluna
+// da migração 20261215120000.
+export function useMetas() {
+  return useQuery({
+    queryKey: chaves.metas,
+    queryFn: () =>
+      rodar<GrupoComMeta[]>(supabase.from('grupos').select('id, nome, regiao, ordem, meta_series_semana').order('ordem')),
+  })
+}
+
+export function useSalvarMetas() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (metas: { id: string; meta: number | null }[]) =>
+      Promise.all(metas.map(({ id, meta }) => rodar(supabase.from('grupos').update({ meta_series_semana: meta }).eq('id', id)))),
+    onSuccess: () => qc.invalidateQueries({ queryKey: chaves.metas, refetchType: 'all' }),
+  })
+}
+
+// Séries de cada exercício feitas desde a segunda-feira (`inicio`, "AAAA-MM-DD"), contando a sessão
+// em andamento.
+export function useSeriesDaSemana(inicio: string) {
+  return useQuery({
+    queryKey: chaves.semana(inicio),
+    queryFn: () =>
+      rodar<{ exercicio_id: string; n_series: number }[]>(
+        supabase
+          .from('v_execucoes')
+          .select('exercicio_id, n_series')
+          .gte('sessao_iniciada_em', `${inicio}T00:00:00-03:00`) // meia-noite de segunda em SP
+          .gt('n_series', 0),
+      ),
+  })
+}
+
 export function useAparelhos() {
   return useQuery({
     queryKey: chaves.aparelhos,
@@ -322,7 +359,7 @@ function aposMudarRegistro(qc: QueryClient, sessaoId: string, exercicioId: strin
   qc.invalidateQueries({ queryKey: chaves.execucoes(sessaoId) })
   for (const queryKey of [
     chaves.sessaoDetalhe(sessaoId), chaves.historico, chaves.sessoesRecentes, chaves.catalogo,
-    chaves.exercicio(exercicioId), chaves.historicoExercicio(exercicioId), chaves.relatorio,
+    chaves.exercicio(exercicioId), chaves.historicoExercicio(exercicioId), chaves.relatorio, ['semana'],
   ]) {
     qc.invalidateQueries({ queryKey, refetchType: 'none' })
   }

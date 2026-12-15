@@ -16,6 +16,7 @@ import Exercicios from './paginas/Exercicios'
 import Inicio from './paginas/Inicio'
 import Login from './paginas/Login'
 import LogExercicio, { LogExercicioPassado } from './paginas/LogExercicio'
+import Metas from './paginas/Metas'
 import MontarTreino, { AdicionarAoTreino } from './paginas/MontarTreino'
 import NovoExercicio from './paginas/NovoExercicio'
 import Relatorio from './paginas/Relatorio'
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="/aparelhos" element={<Aparelhos />} />
         <Route path="/aparelhos/novo" element={<EditarAparelho />} />
         <Route path="/aparelhos/:id" element={<EditarAparelho />} />
+        <Route path="/metas" element={<Metas />} />
         <Route path="/montar" element={<MontarTreino />} />
         <Route path="/sessao" element={<SessaoLayout />}>
           <Route index element={<Sessao />} />

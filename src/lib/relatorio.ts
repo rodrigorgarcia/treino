@@ -66,6 +66,12 @@ function proxima(chave: string, periodo: Periodo): string {
   return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`
 }
 
+// A semana de hoje (segunda a domingo, no fuso de SP): a segunda-feira e o rótulo da lista.
+export function semanaAtual(hoje = new Date()): { inicio: string; rotulo: string } {
+  const inicio = chaveDoDia(diaLocal(hoje), 'semana')
+  return { inicio, rotulo: rotulos(inicio, 'semana').rotulo }
+}
+
 function rotulos(chave: string, periodo: Periodo): Pick<Total, 'curto' | 'rotulo'> {
   if (periodo === 'semana') {
     const inicio = dia(chave)
