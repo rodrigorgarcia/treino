@@ -173,6 +173,15 @@ A sessão de sempre é o **treino livre**: os exercícios entram conforme você 
 - **Banco:** `sessoes.modalidade` (`livre` ou `programado`, migração `20261021120000`). O exercício planejado é um `sessao_exercicios` sem séries, e a ordem é a de `iniciado_em` (cada um entra 1 ms depois do anterior). A "última vez", os gráficos e a badge já ignoram registros sem séries.
 - **Histórico:** sessões programadas têm a etiqueta "programado" na lista e no detalhe.
 
+### 4.8 Packs de treino
+
+Atalho para o treino programado: listas de exercícios salvas com um nome.
+
+- **Página inicial:** botão **Packs de treino**, abaixo de Livre e Programado (some com um treino em andamento, como os outros dois).
+- **Tela Packs de treino:** a lista dos packs (nome, quantos exercícios, prévia dos nomes). **Tocar num pack começa na hora um treino programado** com os exercícios dele, na ordem, e com o nome do pack como título (dá para mudar ao encerrar). Daí em diante é o treino programado de sempre: tirar deslizando, adicionar, agrupar. Exercícios arquivados que estejam no pack ficam de fora (a lista avisa). Com um treino em andamento, a tela avisa e não começa outro.
+- **Novo/Editar pack:** nome (único) e a mesma seleção numerada do Montar treino; **Salvar pack** regrava a lista inteira na ordem; **Excluir** no topo, com confirmação.
+- **Banco:** `packs` (nome) e `pack_exercicios` (pack, exercício, posição), migração `20261221120000`. Excluir um exercício do catálogo o tira dos packs.
+
 ## 5. Modelo de dados
 
 Arquivos:
