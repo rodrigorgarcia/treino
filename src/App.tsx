@@ -9,6 +9,7 @@ import { supabase } from './lib/supabase'
 import Aparelhos from './paginas/Aparelhos'
 import EditarAparelho from './paginas/EditarAparelho'
 import EditarExercicio from './paginas/EditarExercicio'
+import EditarPack from './paginas/EditarPack'
 import EditarSessao, { AdicionarNaSessao } from './paginas/EditarSessao'
 import Encerrar from './paginas/Encerrar'
 import ExercicioHistorico from './paginas/ExercicioHistorico'
@@ -19,6 +20,7 @@ import LogExercicio, { LogExercicioPassado } from './paginas/LogExercicio'
 import Metas from './paginas/Metas'
 import MontarTreino, { AdicionarAoTreino } from './paginas/MontarTreino'
 import NovoExercicio from './paginas/NovoExercicio'
+import Packs from './paginas/Packs'
 import Relatorio from './paginas/Relatorio'
 import Sessao from './paginas/Sessao'
 import SessaoDetalhe from './paginas/SessaoDetalhe'
@@ -60,6 +62,9 @@ export default function App() {
         <Route path="/aparelhos/:id" element={<EditarAparelho />} />
         <Route path="/metas" element={<Metas />} />
         <Route path="/montar" element={<MontarTreino />} />
+        <Route path="/packs" element={<Packs />} />
+        <Route path="/packs/novo" element={<EditarPack />} />
+        <Route path="/packs/:id" element={<EditarPack />} />
         <Route path="/sessao" element={<SessaoLayout />}>
           <Route index element={<Sessao />} />
           <Route path="exercicio/:exercicioId" element={<LogExercicio />} />

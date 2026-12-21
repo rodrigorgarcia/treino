@@ -22,7 +22,7 @@ export default function MontarTreino() {
       botao="Começar treino"
       ocupado={iniciar.isPending}
       erro={iniciar.error}
-      onConfirmar={(ids) => iniciar.mutate(ids, { onSuccess: () => navigate('/sessao', { replace: true }) })}
+      onConfirmar={(ids) => iniciar.mutate({ plano: ids }, { onSuccess: () => navigate('/sessao', { replace: true }) })}
     />
   )
 }
@@ -58,16 +58,24 @@ interface Props {
   titulo: string
   voltar: string
   botao: string
+  iniciais?: ItemCatalogo[] // já marcados, na ordem (editar um pack)
   jaNoTreino?: Set<string>
+  topo?: ReactNode // acima da lista (ex.: o nome do pack)
+  direita?: ReactNode // no cabeçalho
+  podeConfirmar?: boolean
   ocupado: boolean
   erro: unknown
   onConfirmar: (exercicios: string[]) => void
   rodape?: (regiao: Regiao) => ReactNode
 }
 
-function Escolher({ titulo, voltar, botao, jaNoTreino, ocupado, erro, onConfirmar, rodape }: Props) {
+// Marcar exercícios na ordem, com a barra dos escolhidos embaixo: montar o treino programado,
+// adicionar a ele e montar um pack.
+export function Escolher({
+  titulo, voltar, botao, iniciais = [], jaNoTreino, topo, direita, podeConfirmar = true, ocupado, erro, onConfirmar, rodape,
+}: Props) {
   const catalogo = useCatalogo()
-  const [escolhidos, setEscolhidos] = useState<ItemCatalogo[]>([])
+  const [escolhidos, setEscolhidos] = useState<ItemCatalogo[]>(iniciais)
 
   function alternar(ex: ItemCatalogo) {
     setEscolhidos((atual) => (atual.some((e) => e.id === ex.id) ? atual.filter((e) => e.id !== ex.id) : [...atual, ex]))
@@ -80,8 +88,9 @@ function Escolher({ titulo, voltar, botao, jaNoTreino, ocupado, erro, onConfirma
 
   return (
     <>
-      <Cabecalho voltar={voltar} titulo={titulo} />
+      <Cabecalho voltar={voltar} titulo={titulo} direita={direita} />
       <Pagina>
+        {topo}
         <p className="-mt-1 mb-3 text-sm text-suave">Marque os exercícios na ordem em que vai fazer.</p>
         <Erro>{falha && mensagemDeErro(falha)}</Erro>
         <ListaExercicios
@@ -108,7 +117,7 @@ function Escolher({ titulo, voltar, botao, jaNoTreino, ocupado, erro, onConfirma
               ))}
             </ol>
           )}
-          <BotaoPrimario disabled={escolhidos.length === 0 || ocupado} onClick={() => onConfirmar(escolhidos.map((e) => e.id))}>
+          <BotaoPrimario disabled={escolhidos.length === 0 || !podeConfirmar || ocupado} onClick={() => onConfirmar(escolhidos.map((e) => e.id))}>
             {escolhidos.length ? `${botao} (${escolhidos.length})` : botao}
           </BotaoPrimario>
         </div>

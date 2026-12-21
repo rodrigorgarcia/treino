@@ -51,7 +51,7 @@ export default function Inicio() {
             <div className="grid grid-cols-2 gap-3">
               <button
                 disabled={iniciar.isPending}
-                onClick={() => iniciar.mutate(undefined, { onSuccess: () => navigate('/sessao') })}
+                onClick={() => iniciar.mutate({}, { onSuccess: () => navigate('/sessao') })}
                 className="rounded-2xl bg-acento px-4 py-4 text-left text-acento-escuro active:opacity-80 disabled:opacity-50"
               >
                 <span className="block text-sm">Treino</span>
@@ -67,6 +67,16 @@ export default function Inicio() {
                 <span className="mt-1 block text-sm text-fraco">monta a lista antes</span>
               </button>
             </div>
+            <Link
+              to="/packs"
+              className="mt-3 flex items-center gap-3 rounded-2xl border border-borda bg-cartao px-4 py-3 active:bg-cartao-2"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Packs de treino</span>
+                <span className="block text-sm text-fraco">um toque e o treino programado já começa</span>
+              </span>
+              <span className="text-2xl text-fraco">›</span>
+            </Link>
             {ultima && (
               <p className="mt-3 text-center text-sm text-suave">
                 Último treino {haQuanto(ultima.iniciada_em)} · {ultima.titulo ?? 'sem título'}

@@ -118,6 +118,13 @@ export interface Grupo {
   ordem: number
 }
 
+// Pack de treino (migração 20261221120000): exercícios na ordem de `posicao`.
+export interface Pack {
+  id: string
+  nome: string
+  pack_exercicios: { exercicio_id: string; posicao: number }[]
+}
+
 // Grupo com a meta semanal de séries (migração 20261215120000); null = sem meta.
 export interface GrupoComMeta extends Grupo {
   meta_series_semana: number | null

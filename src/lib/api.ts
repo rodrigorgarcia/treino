@@ -5,7 +5,7 @@ import { juntarNota } from './formato'
 import type { ExecucaoRelatorio } from './relatorio'
 import { supabase } from './supabase'
 import type {
-  Aparelho, AparelhoComExercicios, DetalheExercicio, Dificuldade, Execucao, Exercicio, Grupo, GrupoComMeta, ItemCatalogo, Registro,
+  Aparelho, AparelhoComExercicios, DetalheExercicio, Dificuldade, Execucao, Exercicio, Grupo, GrupoComMeta, ItemCatalogo, Pack, Registro,
   ResumoSessao, Serie, Sessao,
 } from './tipos'
 
@@ -41,6 +41,7 @@ export const chaves = {
   sessaoDetalhe: (id: string) => ['sessao-detalhe', id] as const,
   relatorio: ['relatorio'] as const,
   metas: ['metas'] as const,
+  packs: ['packs'] as const,
   semana: (inicio: string) => ['semana', inicio] as const,
 }
 
@@ -251,6 +252,51 @@ export function useSeriesDaSemana(inicio: string) {
   })
 }
 
+// Packs de treino, por nome, cada um com os exercícios na ordem.
+export function usePacks() {
+  return useQuery({
+    queryKey: chaves.packs,
+    queryFn: () =>
+      rodar<Pack[]>(
+        supabase
+          .from('packs')
+          .select('id, nome, pack_exercicios(exercicio_id, posicao)')
+          .order('nome')
+          .order('posicao', { referencedTable: 'pack_exercicios' }),
+      ),
+  })
+}
+
+// Cria (sem id) ou regrava um pack: o nome e a lista inteira de exercícios, na ordem dada.
+export function useSalvarPack() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, nome, exercicios }: { id?: string; nome: string; exercicios: string[] }) => {
+      let packId = id
+      if (packId) {
+        await rodar(supabase.from('packs').update({ nome }).eq('id', packId))
+        await rodar(supabase.from('pack_exercicios').delete().eq('pack_id', packId))
+      } else {
+        packId = (await rodar<{ id: string }>(supabase.from('packs').insert({ nome }).select('id').single())).id
+      }
+      await rodar(
+        supabase
+          .from('pack_exercicios')
+          .insert(exercicios.map((exercicio_id, posicao) => ({ pack_id: packId, exercicio_id, posicao }))),
+      )
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: chaves.packs, refetchType: 'all' }),
+  })
+}
+
+export function useExcluirPack() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => rodar(supabase.from('packs').delete().eq('id', id)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: chaves.packs, refetchType: 'all' }),
+  })
+}
+
 export function useAparelhos() {
   return useQuery({
     queryKey: chaves.aparelhos,
@@ -277,12 +323,13 @@ export function useAparelho(id: string) {
 
 // ─── Sessão ──────────────────────────────────────────────────
 
-// Sem plano: sessão livre. Com plano: treino programado, já com os exercícios escolhidos.
+// Sem plano: sessão livre. Com plano: treino programado, já com os exercícios escolhidos (e, vindo
+// de um pack, com o nome dele como título).
 export function useIniciarSessao() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (plano?: string[]) => {
-      const dados: Partial<Sessao> = plano ? { titulo: null, modalidade: 'programado' } : { titulo: null }
+    mutationFn: async ({ plano, titulo = null }: { plano?: string[]; titulo?: string | null } = {}) => {
+      const dados: Partial<Sessao> = plano ? { titulo, modalidade: 'programado' } : { titulo: null }
       const sessao = await rodar<Sessao>(supabase.from('sessoes').insert(dados).select().single())
       if (plano?.length) await incluirNoPlano(sessao.id, plano)
       return sessao
